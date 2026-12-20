@@ -84,8 +84,10 @@
 
 - 일반 채팅 답변 지침과 모델 계열별 샘플링 권장값(결정 0020): 완료. `agent.rs` `CHAT_GUIDE`(일반 채팅 `[답변 방식]` 7줄), 현재 시각 줄의 학습 시점 날짜(2026년 1월) 삭제, 프로젝트 프롬프트에 언어 맞추기·지어내지 않기 한 줄. `sampling.rs`(계열 찾기·권장값·`ModelPref.sampling`/`customSampling`·`lm_sampling_preview`), 에이전트 루프가 라운드마다 싣고 Ollama `options`에 `top_k`·`min_p` 추가. 화면 `src/lmstudio/sampling.ts`와 연결 창 모델 카드의 "응답 설정"(권장값(자동)/서버 기본값/직접 입력). 테스트는 Linux 컨테이너에서 돌림: 이번 변경 관련 Rust·프런트 테스트 모두 통과, Windows 전용 테스트 4개(경로·IPC)와 `docs.test.ts` pdf 1개(Node `Promise.try`)는 컨테이너 환경 때문에 실패해 Windows에서 다시 확인할 것. 남은 것: 실제 모델로 답 품질 실측(수동 확인 목록).
 
+- 0.1.1 배포 빌드와 라이브 업데이트 준비: 완료(2026-12-21). 업데이터 설정(`tauri-plugin-updater`, `plugins.updater.pubkey`가 `%USERPROFILE%\.tauri\any-lm-desktop.key.pub`와 일치, 주소 `https://github.com/kidarigun/any-lm-desktop/releases/latest/download/latest.json`, `createUpdaterArtifacts: true`)은 그대로 두고, 서명 키로 `npm run tauri build`해 `Any LM Desktop_0.1.1_x64-setup.exe`(17.81 MiB)·`.sig`, `python scripts/make_latest_json.py`로 `release/Any-LM-Desktop_0.1.1_x64-setup.exe`·`release/latest.json`을 만들었다(`release/`·`*.key`는 커밋하지 않음). 남은 일: GitHub 릴리스 `v0.1.1`에 이 두 파일을 올리기(사용자 허락 뒤). 올리기 전까지 설치된 앱의 업데이트 확인은 latest.json을 찾지 못한다.
+
 ## 다음 할 일
-0. **전체 검토(3862725..) 수정 마무리**: 1~3차 수정과 보강이 모두 검토를 통과했다(2026-11-25). 남은 일은 Ollama가 있는 PC에서 16K 확인(아래 "Ollama 컨텍스트"), 터미널 홍수 확인(아래 "터미널 출력 홍수"), llama.cpp `/props` 확인, 원격 푸시(사용자 허락 뒤), 0.1.1 설치 파일·`latest.json`(아직 만들지 않음)이다. 하니스 `chat-date` 시나리오는 기대값이 2026-11-15로 고정돼 있어 다른 날에는 실패한다(날짜 기대값을 `{today}` 기반으로 바꿀 것).
+0. **전체 검토(3862725..) 수정 마무리**: 1~3차 수정과 보강이 모두 검토를 통과했다(2026-11-25). 남은 일은 Ollama가 있는 PC에서 16K 확인(아래 "Ollama 컨텍스트"), 터미널 홍수 확인(아래 "터미널 출력 홍수"), llama.cpp `/props` 확인, GitHub 릴리스 v0.1.1 게시(설치 파일·`latest.json`은 2026-12-21에 만듦, 사용자 허락 뒤)이다. 하니스 `chat-date` 시나리오는 기대값이 2026-11-15로 고정돼 있어 다른 날에는 실패한다(날짜 기대값을 `{today}` 기반으로 바꿀 것).
 1. **남은 화면 QA**: 아래 수동 확인 목록의 기존 기능과 공급자 로그인·계정 확인을 이어서 점검한다. Windows 개발 앱에서 이번 변경의 터미널·로컬 미리보기·연결 창은 확인했다.
 2. **원격 반영**: GitHub 공개 저장소 개설과 인계 연습은 완료했다. `main`이 `origin/main`을 추적한다. 이후 원격 푸시는 사용자가 허락한 경우에만 진행한다.
 3. **미뤄 둔 사소한 점(최종 검토, 지금 고치지 않아도 됨)**:
@@ -100,6 +102,7 @@
    - 그 밖에 검토의 "Can stay" 목록(서버 상태는 아무 HTTP 응답이면 켜짐으로 봄 등).
 
 ## 마지막 확인
+2026-12-21, 0.1.1 배포 빌드: `npm test` 통과(34 파일, 204 통과·1 건너뜀), `npx tsc --noEmit` 오류 없음, `cd src-tauri && cargo test --lib` 381 통과·0 실패·12 무시, `npm run tauri build`로 서명된 `Any LM Desktop_0.1.1_x64-setup.exe`(17.81 MiB)·`.sig`, `release/latest.json` 생성.
 2026-11-25, 전체 검토 수정 최종(`4765daa` 위, controller): `cargo test --lib` 371 통과·0 실패·12 무시, `cargo check --all-targets` 경고 없음, `npm test` 199 통과(1 건너뜀), `tsc` 오류 없음, `npm run build` 성공. 실측(LM Studio `qwen/qwen3.6-35b-a3b`, 컨텍스트 24576, 하니스 `smoke`·`dev-server`·`knowledge`·`scenarios.json` 10개): 8개 통과. `chat-date`는 날짜 고정 시나리오라 실패(앱 문제 아님), `proj-report`는 시나리오가 `run_python`을 승인하지 않아 거부가 도구 오류로 잡히고 모델이 손으로 더하다 제품C 합계를 틀림(35,020, 정답 35,080). 10개 모두 사고·답변 반복 감지나 도구 반복 가드가 정상 작업을 멈추지 않았다.
 2026-11-25, 전체 검토 수정 2차 보강 2(검토 수정 2차, 결정 0017 보강 2) 뒤: `cd src-tauri && cargo test --lib` 367 통과·0 실패·12 무시(분리 타깃 폴더), `cargo check --all-targets` 경고·오류 없음, `npm test` 통과(33 파일, 198 통과·1 건너뜀), `npx tsc --noEmit` 오류 없음. 앱은 띄우지 않았다.
 2026-11-25, 전체 검토 수정 3차 뒤: `cd src-tauri && cargo test --lib` 359 통과·0 실패·12 무시를 3번 연속(분리 타깃 폴더, 이전 간헐 실패 테스트 포함), `cargo test --lib terminal_flood -- --ignored` 통과(실제 PTY 20만 줄, 약 23초), `cargo check --all-targets` 경고·오류 없음, `npm test` 통과(33 파일, 198 통과·1 건너뜀), `npx tsc --noEmit` 오류 없음, `npm run build` 성공. Ollama·llama.cpp는 이 PC에 없어 실제 서버로는 시험하지 않았다. 앱은 띄우지 않았다.
