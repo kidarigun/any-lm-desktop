@@ -324,7 +324,7 @@ mod tests {
         };
         settings
             .model_prefs
-            .insert("plain-model".into(), ModelPref { context_length: Some(16384), reasoning: None });
+            .insert("plain-model".into(), ModelPref { context_length: Some(16384), reasoning: None, ..Default::default() });
 
         let models = parse_models(&payload, &settings, None);
         assert_eq!(models.len(), 3);
@@ -371,7 +371,7 @@ mod tests {
         // 사용자가 정한 값은 서버의 n_ctx를 넘지 않는다.
         settings.model_prefs.insert(
             "Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf".into(),
-            ModelPref { context_length: Some(32768), reasoning: None },
+            ModelPref { context_length: Some(32768), reasoning: None, ..Default::default() },
         );
         assert_eq!(parse_models(&payload, &settings, Some(8192))[0].loaded[0].context_length, 8192);
         assert_eq!(parse_models(&payload, &settings, None)[0].loaded[0].context_length, 32768);
@@ -454,7 +454,7 @@ mod tests {
 
         settings
             .model_prefs
-            .insert("local-coder".into(), ModelPref { context_length: Some(16384), reasoning: None });
+            .insert("local-coder".into(), ModelPref { context_length: Some(16384), reasoning: None, ..Default::default() });
         let info = turn_model_info(&settings, "local-coder").await;
         assert_eq!(info.loaded_context, Some(16384));
         assert_eq!(info.display_name.as_deref(), Some("local-coder"));
@@ -478,7 +478,7 @@ mod tests {
         ));
         settings
             .model_prefs
-            .insert("manual-model".into(), ModelPref { context_length: Some(16384), reasoning: None });
+            .insert("manual-model".into(), ModelPref { context_length: Some(16384), reasoning: None, ..Default::default() });
         assert!(matches!(
             plan_load(&settings, "manual-model").await.unwrap(),
             LoadPlan::Ready { context_length: 16384, .. }

@@ -12,6 +12,7 @@ import {
   LoadPlan,
   Project,
   KnowledgeStatus,
+  SamplingPreview,
   SaveResult,
   SnapshotDiff,
   PythonInfo,
@@ -107,6 +108,11 @@ export const BackendAPI = {
     if (isTauri()) {
       await invoke("lm_unload", { instanceId });
     }
+  },
+
+  async samplingPreview(key: string, displayName: string): Promise<SamplingPreview> {
+    if (isTauri()) return await invoke<SamplingPreview>("lm_sampling_preview", { key, displayName });
+    return { family: null, lines: [] };
   },
 
   async serverRunning(): Promise<boolean> {

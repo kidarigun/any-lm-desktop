@@ -15,6 +15,7 @@ pub mod mcp_oauth;
 pub mod python_runner;
 pub mod runs;
 pub mod runtime;
+pub mod sampling;
 pub mod skills;
 pub mod secrets;
 pub mod single_instance;
@@ -312,6 +313,12 @@ async fn lm_unload(state: State<'_, AppState>, instance_id: String) -> Result<()
 #[tauri::command]
 async fn lm_server_running(state: State<'_, AppState>) -> Result<bool, String> {
     Ok(providers::server_running(&settings_snapshot(&state)?).await)
+}
+
+/// 연결 창에 보여 줄 모델 계열 권장 샘플링 값(결정 0020)
+#[tauri::command]
+fn lm_sampling_preview(key: String, display_name: String) -> sampling::SamplingPreview {
+    sampling::preview(&key, &display_name)
 }
 
 #[tauri::command]
@@ -2700,6 +2707,7 @@ pub fn run() {
             reindex_knowledge,
             knowledge_status,
             lm_server_running,
+            lm_sampling_preview,
             lm_start_server,
             open_external_url,
             pick_folder_dialog,

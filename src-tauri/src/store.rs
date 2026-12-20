@@ -79,6 +79,13 @@ pub struct ModelPref {
     pub context_length: Option<u32>,
     /// "on" | "off"
     pub reasoning: Option<String>,
+    /// 샘플링 값을 정하는 방식(결정 0020): 없거나 "auto"면 모델 계열 권장값(모르는 계열은 서버 기본값),
+    /// "server"면 서버 기본값, "custom"이면 `custom_sampling`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sampling: Option<String>,
+    /// `sampling`이 "custom"일 때 쓰는 값. 비운 항목은 보내지 않는다(서버 기본값).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub custom_sampling: Option<crate::sampling::SamplingValues>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -662,7 +669,7 @@ mod tests {
     #[test]
     fn model_pref_uses_camel_case() {
         let mut s = AppSettings::default();
-        s.model_prefs.insert("qwen".into(), ModelPref { context_length: Some(32768), reasoning: Some("off".into()) });
+        s.model_prefs.insert("qwen".into(), ModelPref { context_length: Some(32768), reasoning: Some("off".into()), ..Default::default() });
         let json = serde_json::to_string(&s).unwrap();
         assert!(json.contains(r#""modelPrefs":{"qwen":{"contextLength":32768,"reasoning":"off"}}"#));
     }
@@ -843,7 +850,7 @@ mod tests {
         assert_eq!(s.model, "");
         assert!(!s.api_key_set);
         s.model = "qwen3:8b".to_string();
-        s.model_prefs.insert("qwen3:8b".into(), ModelPref { context_length: Some(32768), reasoning: None });
+        s.model_prefs.insert("qwen3:8b".into(), ModelPref { context_length: Some(32768), reasoning: None, ..Default::default() });
         s.sync_active_to_profile();
 
         s.provider = LlmProvider::Lmstudio;

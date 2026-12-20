@@ -10,6 +10,26 @@ export interface ProviderProfile {
 export interface ModelPref {
   contextLength?: number;
   reasoning?: "on" | "off";
+  /** 샘플링 값 정하는 방식(결정 0020). 없으면 "auto"(모델 계열 권장값, 모르는 계열은 서버 기본값) */
+  sampling?: SamplingMode;
+  /** sampling이 "custom"일 때 보낼 값. 비운 항목은 서버 기본값 */
+  customSampling?: SamplingValues;
+}
+
+export type SamplingMode = "auto" | "server" | "custom";
+
+export interface SamplingValues {
+  temperature?: number | null;
+  topP?: number | null;
+  topK?: number | null;
+  minP?: number | null;
+}
+
+/** 연결 창에 보여 줄 모델 계열 권장 샘플링 값 */
+export interface SamplingPreview {
+  /** 계열 이름. null이면 권장값을 모르는 모델(서버 기본값을 쓴다) */
+  family: string | null;
+  lines: { label: string; values: SamplingValues }[];
 }
 
 export interface AppSettings {

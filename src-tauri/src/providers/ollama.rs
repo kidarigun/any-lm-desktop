@@ -498,6 +498,8 @@ pub async fn turn_model_info(settings: &AppSettings, key: &str) -> TurnModelInfo
 const OPTION_FIELDS: &[(&str, &str)] = &[
     ("temperature", "temperature"),
     ("top_p", "top_p"),
+    ("top_k", "top_k"),
+    ("min_p", "min_p"),
     ("presence_penalty", "presence_penalty"),
     ("frequency_penalty", "frequency_penalty"),
     ("seed", "seed"),
@@ -1263,7 +1265,7 @@ mod tests {
         };
         settings
             .model_prefs
-            .insert("qwen3:8b".into(), ModelPref { context_length: Some(32768), reasoning: None });
+            .insert("qwen3:8b".into(), ModelPref { context_length: Some(32768), reasoning: None, ..Default::default() });
 
         assert!(server_running(&settings).await);
 
@@ -1294,7 +1296,7 @@ mod tests {
         // 로드되어 있지 않으면 다음 요청의 num_ctx가 될 원하는 값(모델 최대로 자름)
         settings
             .model_prefs
-            .insert("other:1b".into(), ModelPref { context_length: Some(65536), reasoning: None });
+            .insert("other:1b".into(), ModelPref { context_length: Some(65536), reasoning: None, ..Default::default() });
         assert_eq!(turn_model_info(&settings, "other:1b").await.loaded_context, Some(40960));
         assert_eq!(request_context(&settings, "other:1b").await, 40960);
         assert_eq!(info.reasoning_options, vec!["off", "on"]);

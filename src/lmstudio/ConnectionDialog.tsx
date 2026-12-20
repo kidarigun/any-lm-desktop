@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { BackendAPI } from "../api";
 import { RuntimePanel } from "../runtime/RuntimePanel";
-import type { AppSettings, LlmProvider, LmModel } from "../types";
+import type { AppSettings, LlmProvider, LmModel, SamplingPreview } from "../types";
 import {
   capabilityBadges,
   contextOptions,
@@ -25,6 +25,14 @@ import {
   smallerContextLabel,
   wantedContext,
 } from "./sendFlow";
+import {
+  SAMPLING_FIELDS,
+  SAMPLING_MODES,
+  commitCustomValue,
+  commitSamplingMode,
+  formatSampling,
+  samplingMode,
+} from "./sampling";
 
 const BADGE_TEXT = { vision: "비전", tools: "도구", reasoning: "추론" } as const;
 
@@ -51,6 +59,9 @@ export function ConnectionDialog({ settings, onSave, onClose, onSettingsChanged,
   const [error, setError] = useState<string | null>(null);
   /** 로드에 실패한 모델과 시도한 컨텍스트 (오류 옆에 [N K로 다시 시도]) */
   const [loadFailed, setLoadFailed] = useState<{ key: string; context: number } | null>(null);
+
+  /** 모델별 계열 권장 샘플링 값(결정 0020) */
+  const [samplingPreviews, setSamplingPreviews] = useState<Record<string, SamplingPreview>>({});
 
   const savedProvider = activeProvider(settings);
   const draftProvider = activeProvider(draft);
@@ -85,6 +96,24 @@ export function ConnectionDialog({ settings, onSave, onClose, onSettingsChanged,
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  useEffect(() => {
+    let alive = true;
+    void Promise.all(
+      models.map(async (m) => {
+        try {
+          return [m.key, await BackendAPI.samplingPreview(m.key, m.displayName)] as const;
+        } catch {
+          return [m.key, { family: null, lines: [] }] as const;
+        }
+      }),
+    ).then((pairs) => {
+      if (alive) setSamplingPreviews(Object.fromEntries(pairs));
+    });
+    return () => {
+      alive = false;
+    };
+  }, [models]);
 
   const contextOf = (m: LmModel) => wantedContext(draft, m);
 
@@ -441,6 +470,13 @@ export function ConnectionDialog({ settings, onSave, onClose, onSettingsChanged,
                           )
                         )}
                       </div>
+                      <SamplingRow
+                        model={m}
+                        draft={draft}
+                        preview={samplingPreviews[m.key]}
+                        disabled={busy}
+                        onChange={setDraft}
+                      />
                     </div>
                   );
                 })}
@@ -510,6 +546,88 @@ export function ConnectionDialog({ settings, onSave, onClose, onSettingsChanged,
       <div className="bg-white dark:bg-[#262624] border border-stone-200 dark:border-[#3A3A36] rounded-2xl w-full max-w-xl max-h-[90vh] overflow-y-auto p-6 shadow-xl">
         {content}
       </div>
+    </div>
+  );
+}
+
+/** 모델별 응답 설정(샘플링) 줄: 권장값(자동) / 서버 기본값 / 직접 입력 (결정 0020) */
+function SamplingRow({
+  model,
+  draft,
+  preview,
+  disabled,
+  onChange,
+}: {
+  model: LmModel;
+  draft: AppSettings;
+  preview: SamplingPreview | undefined;
+  disabled: boolean;
+  onChange: (f: (d: AppSettings) => AppSettings) => void;
+}) {
+  const pref = draft.modelPrefs[model.key];
+  const mode = samplingMode(pref);
+  const custom = pref?.customSampling ?? {};
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center gap-2">
+        <label className="text-stone-600 dark:text-stone-300">응답 설정</label>
+        <select
+          aria-label={`${model.displayName} 응답 설정`}
+          value={mode}
+          disabled={disabled}
+          onChange={(e) => {
+            const next = e.target.value as (typeof SAMPLING_MODES)[number]["value"];
+            onChange((d) => commitSamplingMode(d, model.key, next, preview?.lines[0]?.values));
+          }}
+          className="w-36 bg-white dark:bg-[#1E1E1C] border border-stone-300 dark:border-[#3A3A36] rounded-lg px-2 py-1 text-stone-900 dark:text-stone-100 cursor-pointer focus:outline-none focus:border-[#A50034] disabled:opacity-50"
+        >
+          {SAMPLING_MODES.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </select>
+        {mode === "auto" && preview && (
+          <span className="text-[11px] text-stone-500 dark:text-stone-400">
+            {preview.family ? `${preview.family} 권장값` : "권장값을 모르는 모델이라 서버 기본값을 씁니다"}
+          </span>
+        )}
+        {mode === "server" && (
+          <span className="text-[11px] text-stone-500 dark:text-stone-400">서버(모델 파일)의 기본값을 그대로 씁니다</span>
+        )}
+      </div>
+      {mode === "auto" && preview && preview.lines.length > 0 && (
+        <ul className="pl-1 text-[11px] text-stone-500 dark:text-stone-400 font-mono space-y-0.5">
+          {preview.lines.map((l) => (
+            <li key={l.label}>
+              <span className="font-sans">{l.label}:</span> {formatSampling(l.values)}
+            </li>
+          ))}
+        </ul>
+      )}
+      {mode === "custom" && (
+        <div className="flex flex-wrap items-center gap-2">
+          {SAMPLING_FIELDS.map((f) => (
+            <label key={f.key} className="flex items-center gap-1 text-[11px] text-stone-600 dark:text-stone-300 font-mono">
+              {f.label}
+              <input
+                key={`${model.key}-${f.key}-${String(custom[f.key] ?? "")}`}
+                type="number"
+                step={f.step}
+                min={f.min}
+                max={f.max}
+                placeholder="서버"
+                defaultValue={custom[f.key] ?? ""}
+                disabled={disabled}
+                aria-label={`${model.displayName} ${f.label}`}
+                onBlur={(e) => onChange((d) => commitCustomValue(d, model.key, f.key, e.target.value))}
+                className="w-20 bg-white dark:bg-[#1E1E1C] border border-stone-300 dark:border-[#3A3A36] rounded-lg px-2 py-1 text-stone-900 dark:text-stone-100 focus:outline-none focus:border-[#A50034] disabled:opacity-50"
+              />
+            </label>
+          ))}
+          <span className="text-[11px] text-stone-500 dark:text-stone-400">빈 칸은 서버 기본값</span>
+        </div>
+      )}
     </div>
   );
 }

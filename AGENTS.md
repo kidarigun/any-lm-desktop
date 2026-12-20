@@ -13,6 +13,7 @@ Rust (`src-tauri/src/`)
 - `agent.rs` — 모델 호출·에이전트 루프(`run_agent_turn`, 이벤트 `"anylm-stream"`)·도구 실행·스트림 처리·대화 압축 요약(결정 0016에서 `exaone.rs`에서 변경).
 - `lmstudio.rs` — LM Studio 연결: 서버 주소 검증(`server_urls`, localhost만, 경로는 버림)·인증 헤더·오류 안내, 모델 목록·로드 계획(`plan_load`)·로드/언로드, 서버 상태·`lms server start`, 추론 끄기 필드, 턴 시작 모델 정보(`turn_model_info`).
 - `providers/` — 멀티 로컬 LLM 공급자 어댑터(결정 0012): `mod.rs`(공통 로컬 URL 보안 검증·`ProviderCapabilities`·공급자별 오류/메시지·라우팅), `ollama.rs`(`/api/tags`·`/api/ps`·`/api/show`·`/api/generate` 로드/언로드·`ollama serve` 분리 시작), `openai_compat.rs`(경로 정규화·`/v1/models` 파싱·즉시 Ready `plan_load`).
+- `sampling.rs` — 모델 계열별 권장 샘플링 값(temperature·top_p·top_k·min_p)과 모델별 방식(권장값/서버 기본값/직접 입력), 연결 창 표시용 `lm_sampling_preview`(결정 0020).
 - `context_budget.rs` — 로드된 컨텍스트에 맞춘 줄이기 기준·도구 결과 상한·사용 비율(70%, 1토큰 = 1.5자).
 - `testdata/` — 테스트용 LM Studio 응답(`lmstudio_models.json`).
 - `store.rs` — 대화·설정 저장 파일과 스냅샷 자료형.
@@ -34,7 +35,7 @@ Rust (`src-tauri/src/`)
 
 프런트엔드 (`src/`)
 - `App.tsx`, `main.tsx`, `api.ts`, `types.ts`, `styles.css` — 앱 본체, Tauri 명령 호출, 공용 타입·스타일.
-- `lmstudio/` — 로컬 LLM 연결 창(`ConnectionDialog`, 공급자 3종 탭 전환), 공급자 메타·프로필 동기화(`providerMeta`), 모델 선택(`ModelPicker`·"생각하기" 토글), 내리고 로드 선택(`LoadChoiceDialog`), 보내기 전 모델 준비 규칙(`sendFlow`: 로드 계획→다음 단계, 원하는 컨텍스트, 작게 다시 시도 값), [서버 시작] 버튼(`StartServerButton`), 모델 설명 글자(`modelText`).
+- `lmstudio/` — 로컬 LLM 연결 창(`ConnectionDialog`, 공급자 3종 탭 전환), 공급자 메타·프로필 동기화(`providerMeta`), 모델 선택(`ModelPicker`·"생각하기" 토글), 내리고 로드 선택(`LoadChoiceDialog`), 보내기 전 모델 준비 규칙(`sendFlow`: 로드 계획→다음 단계, 원하는 컨텍스트, 작게 다시 시도 값), [서버 시작] 버튼(`StartServerButton`), 모델 설명 글자(`modelText`), 모델별 "응답 설정"(샘플링) 규칙(`sampling`).
 - `chat/` — 대화별 실행 상태와 답변 통계 줄(`statsLine`). `canvas/` — 문서 캔버스(편집기·PDF/PPTX/XLSX/HWPX 뷰어).
 - `docs/` — 문서 형식 변환(docx, hwpx, pptx, pdf, xlsx, markdown)과 Rust 다리 구현.
 - `project/` — 프로젝트 메모리 카드(`ProjectMemoryCard`)와 표시 규칙(`memoryFormat`), 지침 전용 편집기(`InstructionsEditor`)와 글자·토큰 계산·서식 예시(`instructionsFormat`), 지식 폴더 카드(`KnowledgeCard`)와 상태 줄·설정 창 비교 규칙(`knowledgeFormat`).

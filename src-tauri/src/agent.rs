@@ -885,13 +885,24 @@ fn build_system_prompt(
     prompt
 }
 
+/// 일반 채팅(프로젝트 밖)의 답변 방식 지침(결정 0020). 작은 모델도 따르기 쉽게 짧은 규칙 몇 줄로 둔다.
+/// 프로젝트·코딩 화면은 도구 지침과 화면별 절(`mode_section`)이 따로 있다.
+const CHAT_GUIDE: &str = "\n\n[답변 방식]\n\
+- 사용자가 쓴 언어로 답하세요. 한국어로 물으면 한국어로, 영어로 물으면 영어로 답합니다.\n\
+- 핵심 답을 먼저 말하고, 설명은 필요한 만큼만 덧붙이세요. 간단한 질문에는 짧게, 복잡한 질문에는 구조를 갖춰 답하세요.\n\
+- 제목·목록·표는 내용을 읽기 쉽게 할 때만 쓰고, 가벼운 대화에는 평범한 문장으로 답하세요. 코드는 언어를 적은 코드 블록에 넣으세요.\n\
+- 모르는 것은 모른다고 말하고, 확실하지 않은 내용은 확실하지 않다고 밝히세요. 사실·수치·인용·출처·링크를 지어내지 마세요.\n\
+- 요청이 여러 뜻으로 읽히면 가장 그럴듯한 뜻으로 답하고 그렇게 이해했다고 밝히세요. 정보가 모자라 답할 수 없을 때만 짧게 되물으세요.\n\
+- \"좋은 질문입니다\" 같은 빈말이나 질문을 되풀이하는 서두 없이 바로 본론으로 들어가세요. 사용자의 생각에 틀린 점이 있으면 정중하지만 분명하게 바로잡으세요.\n\
+- 계산과 논리 문제는 단계를 차례로 확인한 뒤 결론을 분명히 적으세요.";
+
 /// 모델은 스스로 날짜를 알 수 없어 학습 시점 근처의 날짜를 지어낸다 (실측: 11월에 "5월 7일"이라고 답함).
 /// 그래서 매 요청의 시스템 프롬프트에 실제 현재 시각을 적어 준다.
 fn current_time_line(now: chrono::DateTime<chrono::Local>) -> String {
     use chrono::Datelike;
     let weekday = ["월", "화", "수", "목", "금", "토", "일"][now.weekday().num_days_from_monday() as usize];
     format!(
-        "현재 시각: {} {}요일 {} (UTC{}). 이것이 사용자의 PC에서 확인한 실제 현재 시각입니다. 날짜·요일·기간 계산은 반드시 이 값을 기준으로 하세요. 당신의 학습 지식은 2026년 1월까지입니다. 그 뒤에 일어난 일을 질문받았을 때에만 모를 수 있다고 알려 주고, 그 밖의 답변에는 이 안내를 붙이지 마세요.",
+        "현재 시각: {} {}요일 {} (UTC{}). 이것이 사용자의 PC에서 확인한 실제 현재 시각입니다. 날짜·요일·기간 계산은 반드시 이 값을 기준으로 하세요. 당신의 학습 지식은 어느 시점에서 끝나므로 그 뒤의 일(최근 소식, 가격, 버전 등)은 모를 수 있습니다. 그런 것을 질문받았을 때에만 모를 수 있다고 알려 주고, 그 밖의 답변에는 이 안내를 붙이지 마세요.",
         now.format("%Y년 %-m월 %-d일"),
         weekday,
         now.format("%H:%M"),
@@ -931,12 +942,13 @@ fn base_system_prompt(project: Option<&Project>, model_display_name: &str) -> St
 - matplotlib 차트의 한글 글꼴(맑은 고딕)과 화면 없는 저장 방식은 앱이 이미 설정해 두었습니다. 스크립트에 글꼴을 찾거나 지정하는 코드를 넣지 마세요.\n\
 - run_python 결과에 필요한 패키지가 없다고 나오면 패키지 이름을 알려 주고, 도구 카드의 [실행] 창에서 설치 후 다시 실행할 수 있다고 안내하세요.\n\
 - 요청받은 작업은 중간에 멈추어 사용자에게 \"계속할까요?\"라고 되묻거나 계획만 적고 끝내지 말고, 승인 없이 실행 가능한 도구를 이어서 호출해 마지막 결과물까지 끝까지 완수하세요.\n\
-- 도구 호출에서 오류가 나면 오류 메시지를 보고 원인(경로, 인자, 문법, 너무 긴 JSON 분할 등)을 스스로 고쳐 재시도하세요.",
+- 도구 호출에서 오류가 나면 오류 메시지를 보고 원인(경로, 인자, 문법, 너무 긴 JSON 분할 등)을 스스로 고쳐 재시도하세요.\n\
+- 답변은 사용자가 쓴 언어로 하세요. 확인하지 않은 내용이나 자료에 없는 수치는 지어내지 말고 확인이 필요하다고 밝히세요.",
             model_display_name, now, p.name, p.root_path, p.instructions
         ),
         None => format!(
-            "당신은 Any LM Desktop의 어시스턴트입니다. 지금 답하는 모델은 {}입니다. 한국어로 명확하고 도움이 되는 답변을 작성하세요.\n{}",
-            model_display_name, now
+            "당신은 Any LM Desktop의 어시스턴트입니다. 지금 답하는 모델은 {}입니다. 사용자의 PC에서 로컬로 실행되며, 명확하고 정확하며 실제로 도움이 되는 답변을 작성합니다.\n{}{}",
+            model_display_name, now, CHAT_GUIDE
         ),
     }
 }
@@ -3032,6 +3044,17 @@ pub async fn run_agent_turn<R: Runtime>(
         let effective_pref = if loop_retry == LoopRetry::ReasoningOff { Some("off") } else { pref };
         for (k, v) in crate::lmstudio::reasoning_fields(req.reasoning_options, effective_pref) {
             body[k] = v;
+        }
+        // 모델 계열 권장 샘플링 값(결정 0020). 모르는 계열이거나 "서버 기본값"이면 싣지 않는다.
+        if let Some(values) = crate::sampling::for_request(
+            req.settings.model_prefs.get(req.model_key),
+            req.model_key,
+            req.model_display_name,
+            req.reasoning_options,
+            effective_pref,
+            req.project.is_some() || matches!(req.mode, "code" | "project"),
+        ) {
+            values.apply(&mut body);
         }
         if let Some(penalty) = thinking_presence_penalty(
             req.reasoning_options,
@@ -5912,6 +5935,20 @@ mod tests {
         assert!(!p.contains("EXAONE") && !p.contains("LG") && !p.contains("하루 호출"));
     }
 
+    #[test]
+    fn chat_prompt_carries_answer_guide_without_a_fixed_knowledge_cutoff() {
+        let chat = base_system_prompt(None, "Qwen3.5 9B");
+        assert!(chat.contains("[답변 방식]"), "{}", chat);
+        assert!(chat.contains("사용자가 쓴 언어로 답하세요"));
+        assert!(chat.contains("모르는 것은 모른다고"));
+        assert!(!chat.contains("2026년 1월"), "모델마다 학습 시점이 달라 날짜를 박지 않는다");
+        let dir = tempfile::tempdir().unwrap();
+        let project = base_system_prompt(Some(&test_project(dir.path())), "Qwen3.5 9B");
+        assert!(!project.contains("[답변 방식]"), "프로젝트 화면은 도구 지침을 쓴다");
+        assert!(project.contains("사용자가 쓴 언어로"));
+        assert!(!project.contains("2026년 1월"));
+    }
+
     fn search_spec(server: &str, catalog_id: &str, tool: &str) -> mcp::ToolSpec {
         mcp::ToolSpec {
             exposed: format!("mcp__{}__{}", server, tool),
@@ -6089,7 +6126,7 @@ mod tests {
         let mut settings = test_settings(url);
         let history = vec![msg("user", "안녕")];
         let opts = vec!["off".to_string(), "on".to_string()];
-        settings.model_prefs.insert("qwen3.5-9b".into(), crate::store::ModelPref { context_length: None, reasoning: Some("off".into()) });
+        settings.model_prefs.insert("qwen3.5-9b".into(), crate::store::ModelPref { context_length: None, reasoning: Some("off".into()), ..Default::default() });
         for o in [&opts[..], &[][..]] {
             let req = TurnRequest { settings: &settings, model_key: "qwen3.5-9b", model_display_name: "", reasoning_options: o, context_length: 32768, loaded_context: Some(32768), project: None, conversation_id: "c", history: &history, compaction: None, continue_from: None, mode: "", checkpoint: None, knowledge: "", auto_skill: None };
             run_agent_turn(app.handle(), req, Arc::new(AtomicBool::new(false))).await.unwrap();
@@ -6111,7 +6148,7 @@ content-length: {}
         let (url, bodies) = mock_server(vec![vec![ok.clone()], vec![ok]], 0).await;
         let mut settings = test_settings(url);
         settings.model = "qwen3.5-9b".into();
-        settings.model_prefs.insert("qwen3.5-9b".into(), crate::store::ModelPref { context_length: None, reasoning: Some("off".into()) });
+        settings.model_prefs.insert("qwen3.5-9b".into(), crate::store::ModelPref { context_length: None, reasoning: Some("off".into()), ..Default::default() });
         let history = vec![msg("user", "안녕"), msg("assistant", "네")];
         let opts = vec!["off".to_string(), "on".to_string()];
         let cancel = AtomicBool::new(false);
@@ -6774,7 +6811,7 @@ content-length: {}
         send(&settings, "chat", "c-pp3").await; // 일반 채팅 + 추론 ON -> 0.5
         settings.model_prefs.insert(
             "qwen3.6-35b-a3b".into(),
-            crate::store::ModelPref { context_length: None, reasoning: Some("off".into()) },
+            crate::store::ModelPref { context_length: None, reasoning: Some("off".into()), ..Default::default() },
         );
         send(&settings, "chat", "c-pp4").await; // 추론 OFF -> 없음
 
@@ -6785,6 +6822,46 @@ content-length: {}
         assert_eq!(b[2]["presence_penalty"], 0.5);
         assert_eq!(b[3]["reasoning_effort"], "none");
         assert!(b[3].get("presence_penalty").is_none());
+        // 모델 계열 권장 샘플링 값(결정 0020): Qwen3.6 생각 켬은 작업 화면 0.6, 채팅 1.0, 생각 끔 0.7/0.8
+        assert_eq!(b[0]["temperature"], 0.6);
+        assert_eq!(b[0]["top_k"], 20);
+        assert_eq!(b[1]["temperature"], 0.6);
+        assert_eq!(b[2]["temperature"], 1.0);
+        assert_eq!(b[2]["top_p"], 0.95);
+        assert_eq!(b[3]["temperature"], 0.7);
+        assert_eq!(b[3]["top_p"], 0.8);
+    }
+
+    #[tokio::test]
+    async fn sampling_pref_server_sends_no_sampling_fields() {
+        let ok = vec![sse(json!({"choices":[{"delta":{"content":"네"}}]})), sse_done()];
+        let (url, bodies) = mock_server(vec![ok.clone(), ok], 0).await;
+        let app = tauri::test::mock_app();
+        let mut settings = test_settings(url);
+        let history = vec![msg("user", "안녕")];
+        for (key, id) in [("phi-4", "c-s1"), ("qwen3.5-9b", "c-s2")] {
+            if key == "qwen3.5-9b" {
+                settings.model_prefs.insert(
+                    key.into(),
+                    crate::store::ModelPref { sampling: Some("server".into()), ..Default::default() },
+                );
+            }
+            run_agent_turn(
+                app.handle(),
+                TurnRequest {
+                    settings: &settings, model_key: key, model_display_name: "", reasoning_options: &[],
+                    context_length: 32768, loaded_context: Some(32768), project: None, conversation_id: id, history: &history,
+                    compaction: None, continue_from: None, mode: "chat", checkpoint: None, knowledge: "", auto_skill: None,
+                },
+                Arc::new(AtomicBool::new(false)),
+            ).await.unwrap();
+        }
+        let b = bodies.lock().unwrap();
+        for body in b.iter() {
+            for f in ["temperature", "top_p", "top_k", "min_p"] {
+                assert!(body.get(f).is_none(), "{} 없어야 함: {}", f, body);
+            }
+        }
     }
 
     fn paraphrased_thinking_loop_sample() -> String {
@@ -7188,7 +7265,7 @@ content-length: {}
         if pref_off {
             settings.model_prefs.insert(
                 "qwen3.6-35b-a3b".into(),
-                crate::store::ModelPref { context_length: None, reasoning: Some("off".into()) },
+                crate::store::ModelPref { context_length: None, reasoning: Some("off".into()), ..Default::default() },
             );
         }
         let history = vec![msg("user", "버그 원인을 고쳐 줘")];

@@ -575,12 +575,12 @@ mod tests {
         let mut small_model = q.clone();
         small_model.max_context_length = 8192;
         assert_eq!(wanted_context(&s, &small_model), 8192);
-        s.model_prefs.insert("qwen3.5-9b".into(), crate::store::ModelPref { context_length: Some(8192), reasoning: None });
+        s.model_prefs.insert("qwen3.5-9b".into(), crate::store::ModelPref { context_length: Some(8192), reasoning: None, ..Default::default() });
         assert_eq!(wanted_context(&s, q), 8192);
-        s.model_prefs.insert("qwen3.5-9b".into(), crate::store::ModelPref { context_length: Some(999_999), reasoning: None });
+        s.model_prefs.insert("qwen3.5-9b".into(), crate::store::ModelPref { context_length: Some(999_999), reasoning: None, ..Default::default() });
         assert_eq!(wanted_context(&s, q), 262144);
         for bad in [0u32, 1, 1023] {
-            s.model_prefs.insert("qwen3.5-9b".into(), crate::store::ModelPref { context_length: Some(bad), reasoning: None });
+            s.model_prefs.insert("qwen3.5-9b".into(), crate::store::ModelPref { context_length: Some(bad), reasoning: None, ..Default::default() });
             assert_eq!(wanted_context(&s, q), 16384, "saved {bad} must fall back to the default");
         }
     }
